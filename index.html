@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantumXP Official Studio – ระบบเติมเกมและจัดการสต็อก</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SweetAlert2 CDN for pop-up messages -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Fonts: Kanit (Thai) and Orbitron/Exo 2 (Game/Official) -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;700&family=Orbitron:wght@700&family=Exo+2:wght@500&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for glow effect and theme */
+        :root {
+            --primary-color: #0d0d0d;
+            --accent-color: #FFD700;
+            --dark-gray: #1c1c1c;
+        }
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: var(--primary-color);
+            color: #f0f0f0;
+            min-height: 100vh;
+            background-image: radial-gradient(circle at center, rgba(255, 215, 0, 0.05) 0%, transparent 50%);
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+        }
+        .text-qxp { color: var(--accent-color); font-family: 'Orbitron', sans-serif; }
+        .bg-qxp-dark { background-color: var(--dark-gray); }
+        .border-qxp { border-color: var(--accent-color); }
+
+        /* Glow Effect Classes */
+        .glow-text {
+            text-shadow: 0 0 5px var(--accent-color), 0 0 10px var(--accent-color);
+        }
+        .glow-border {
+            border: 2px solid var(--accent-color);
+            box-shadow: 0 0 8px var(--accent-color), 0 0 15px rgba(255, 215, 0, 0.4);
+        }
+        .glow-button {
+            transition: all 0.3s ease;
+            box-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+        }
+        .glow-button:hover {
+            box-shadow: 0 0 10px var(--accent-color), 0 0 20px rgba(255, 215, 0, 0.6);
+            transform: translateY(-2px);
+        }
+
+        /* Responsive Navbar */
+        .nav-link {
+            transition: color 0.2s;
+            position: relative;
+        }
+        .nav-link:hover {
+            color: var(--accent-color);
+        }
+        .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: var(--accent-color);
+            box-shadow: 0 0 5px var(--accent-color);
+        }
+        /* New Modal style */
+        .modal-bg {
+            background-color: rgba(0, 0, 0, 0.8);
+        }
+        /* Custom styles for SweetAlert form inputs inside grid */
+        .swal2-input, .swal2-textarea {
+            width: 100% !important; 
+            padding: 0.75rem !important;
+            box-sizing: border-box !important;
+            font-size: 1rem !important; /* Ensure input text is readable */
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Global State Configuration (GAS URL) -->
+    <script>
+        // URL ของ Google Apps Script (GAS) ที่คุณ Deploy แล้ว
+        const GAS_URL = 'https://script.google.com/macros/s/AKfycbyC_Z-HxsylmVxchj0a0pPzDpEVlGK4omX3vbZVF_Gp6uyhCKrilptuViELZEKyaCKT/exec';
+        const GOOGLE_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1ayF7GUNbykT2SsxHg-xdXCk60jkrkxs0L2Bv-6fdlPs/edit?usp=sharing'; // URL สำหรับเปิด Google Sheet โดยตรง
+        const APP_ID = 'QuantumXP_Studio'; // ใช้เป็น Key ใน localStorage
+        const ADMIN_USER = 'QuanJS09xz';
+        const ADMIN_EMAIL = 'quantumxp.official.studio@gmail.com';
+        
+        // --- NEW CONTACT LINKS ---
+        const CONTACT_LINE_URL = 'https://line.me/R/ti/p/@333yuvsp';
+        const CONTACT_FACEBOOK_URL = 'https://www.facebook.com/share/16KDBqvWeC/';
+        // -------------------------
+
+        let userSession = JSON.parse(localStorage.getItem(APP_ID + '_user')) || null;
+        let currentView = userSession?.role === 'admin' ? 'admin' : 'stock';
+        let cart = JSON.parse(localStorage.getItem(APP_ID + '_cart')) || []; // Local non-persistent cart (used as fallback/cache)
+        let persistentCart = []; // NEW: State for items fetched from Carts sheet
+        let products = [];
+        let historyData = { orders: [], payments: [] };
+        // Initial Admin Data state is empty, must be loaded manually
+        let adminData = { products: [], orders: [], payments: [], users: [] }; 
+        
+        // State for current ordering item(s)
+        let currentOrderItems = { 
+            items: [], 
+            totalPrice: 0, 
+            productNames: '' 
+        };
+    </script>
+
+    <!-- Header and Navbar -->
+    <header class="mb-8 p-4 bg-qxp-dark rounded-xl shadow-xl sticky top-0 z-50 border-b-2 border-qxp" style="z-index: 100;">
+        <!-- ปรับปรุงโครงสร้าง Header ให้แบ่งเป็น 2 ส่วน (Logo | Nav Group) -->
+        <div class="flex items-center justify-between max-w-7xl mx-auto">
+            <!-- 1. Logo (Left) -->
+            <h1 class="text-3xl text-qxp glow-text font-orbitron cursor-pointer flex-shrink-0" onclick="navigate('stock')">
+                QuantumXP Official Studio
+            </h1>
+            
+            <!-- 2. Nav Group (Links + User Status/Auth) -->
+            <!-- NEW: Grouping the main nav links and the auth button closely together -->
+            <div id="nav-group" class="flex items-center space-x-6"> 
+                <!-- Main Nav Links (Center/Left of group) - Use space-x-6 for slight separation -->
+                <nav id="main-nav" class="flex flex-wrap justify-center space-x-6 text-lg font-kanit hidden lg:flex"></nav>
+                
+                <!-- User Status & Auth (Right of group) - Use space-x-4 for spacing between balance and button -->
+                <div id="user-status-nav" class="flex items-center space-x-4 text-base font-kanit flex-shrink-0">
+                    <!-- Balance and Login/Logout button will be injected here by renderNav() -->
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Nav: Use lg:hidden to match the desktop breakpoint -->
+        <nav id="mobile-nav-links" class="lg:hidden flex flex-wrap justify-center space-x-4 text-sm font-kanit mt-4"></nav>
+    </header>
+    
+    <!-- NEW: Order Submission Modal -->
+    <div id="order-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-qxp-dark p-6 rounded-xl w-full max-w-md border border-yellow-700 shadow-2xl shadow-yellow-500/30 transform transition-all">
+            <h2 class="text-2xl font-bold mb-4 text-yellow-400 border-b border-yellow-700 pb-2">กรอกข้อมูลสั่งซื้อ</h2>
+            
+            <p id="modal-product-summary" class="text-lg mb-4 text-gray-300">
+                <!-- Summary will be injected here -->
+            </p>
+
+            <form id="order-submission-form" onsubmit="submitOrderForApprovalHandler(event)">
+                <div class="mb-4">
+                    <label for="game-id" class="block text-base font-medium text-gray-300 mb-1">ID (เกม) <span class="text-red-500">*</span></label>
+                    <input type="text" id="game-id" required class="w-full p-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-yellow-500 focus:border-yellow-500 text-white shadow-inner-lg" placeholder="กรอก ID บัญชีเกมของคุณ">
+                </div>
+
+                <div class="mb-6">
+                    <label for="contact-info" class="block text-base font-medium text-gray-300 mb-1">ช่องทางการติดต่อ <span class="text-red-500">*</span></label>
+                    <input type="text" id="contact-info" required class="w-full p-3 bg-gray-700 border border-gray-600 rounded-lg focus:ring-yellow-500 focus:border-yellow-500 text-white shadow-inner-lg" placeholder="เช่น Line ID, Facebook หรือเบอร์โทรศัพท์">
+                </div>
+
+                <div class="flex justify-end space-x-3">
+                    <button 
+                        type="button"
+                        onclick="document.getElementById('order-modal').classList.add('hidden');"
+                        class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded-lg text-white transition duration-200">
+                        ยกเลิก
+                    </button>
+                    <button 
+                        type="submit"
+                        class="glow-button px-6 py-2 bg-qxp/80 text-primary-color hover:bg-qxp rounded-lg font-bold transition duration-200 shadow-md shadow-yellow-500/50">
+                        ส่งคำสั่งซื้อ (รออนุมัติ)
+                    </button>
+                </div>
+                <p class="mt-4 text-xs text-red-400 text-center">** ระบบจะยังไม่หักเงิน จนกว่าแอดมินจะอนุมัติ **</p>
+            </form>
+        </div>
+    </div>
+    <!-- END Order Submission Modal -->
+
+    <!-- Main Content Area -->
+    <main id="app-content" class="max-w-7xl mx-auto min-h-[70vh] p-4 bg-qxp-dark/50 rounded-xl glow-border"></main>
+
+    <!-- Footer -->
+    <footer class="mt-8 p-4 text-center text-xs text-gray-500 font-kanit">
+        © 2025 QuantumXP – Powered by QuantumXP Official Studio
+    </footer>
+
+    <!-- Core JavaScript Logic -->
+    <script>
+
+        // =========================================================================
+        //                          CORE UTILITIES & GAS COMMUNICATION
+        // =========================================================================
+
+        /**
+         * Utility to format number as Thai currency.
+         */
+        function formatCurrency(amount) {
+            return parseFloat(amount).toLocaleString('th-TH', { 
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2 
+            });
+        }
+
+        // --- NEW: Robust Date Formatters ---
+        function formatDateValue(dateValue) {
+            if (!dateValue) return 'N/A';
+            const date = new Date(dateValue);
+            if (isNaN(date)) return 'N/A (Invalid Data)';
+            return date.toLocaleDateString('th-TH');
+        }
+
+        function formatDateTimeValue(dateValue) {
+            if (!dateValue) return 'N/A';
+            const date = new Date(dateValue);
+            if (isNaN(date)) return 'N/A (Invalid Data)';
+            return date.toLocaleString('th-TH');
+        }
+        // --- END NEW UTILITIES ---
+
+
+        /**
+         * Generic function to send data to GAS. Uses Fetch API.
+         */
+        async function sendToGAS(action, data = {}, method = 'POST', loadingTitle = 'กำลังดำเนินการ...', loadingText = 'กรุณารอสักครู่ขณะส่งข้อมูล') {
+            Swal.fire({
+                title: loadingTitle,
+                text: loadingText,
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            try {
+                let url = GAS_URL;
+                const payload = { action, ...data };
+                
+                let fetchOptions = {
+                    method: method,
+                    mode: 'cors',
+                };
+
+                if (method === 'POST') {
+                    // For POST, send data in the body
+                    fetchOptions.headers = { 'Content-Type': 'text/plain' }; // Recommended for GAS POST
+                    fetchOptions.body = JSON.stringify(payload);
+                } else if (method === 'GET') {
+                    // For GET, append action and data to URL
+                    const params = new URLSearchParams(payload).toString();
+                    url = `${GAS_URL}?${params}`;
+                    // GET should not have a body or Content-Type header
+                } else {
+                    throw new Error("Invalid method specified.");
+                }
+                
+                const response = await fetch(url, fetchOptions);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                Swal.close();
+                return result;
+
+            } catch (error) {
+                console.error("GAS Communication Error:", error, ". Please ensure Google App Script is deployed as a Web App (Execute as: Me, Who has access: Anyone) and the GAS_URL is correct.", GAS_URL);
+                Swal.fire('ข้อผิดพลาดในการเชื่อมต่อ', 'ไม่สามารถเชื่อมต่อกับระบบ Google Sheets ได้ กรุณาตรวจสอบ:\n1. URL ของ GAS ถูกต้องหรือไม่\n2. GAS ถูก Deploy เป็น Web App โดยตั้งค่า "Who has access" เป็น "Everyone" หรือไม่', 'error');
+                return { status: 'error', message: 'Communication Failed' };
+            }
+        }
+
+        /**
+         * Displays a simple SweetAlert popup.
+         */
+        function showPopup(title, text, icon = 'success') {
+            Swal.fire({
+                title: title,
+                text: text,
+                icon: icon,
+                timer: 2000,
+                timerProgressBar: true,
+                showConfirmButton: false
+            });
+        }
+
+        /**
+         * Simple navigation handler.
+         */
+        function navigate(viewName) {
+            currentView = viewName;
+            renderApp();
+        }
+
+        /**
+         * Updates the user session balance client-side and updates local storage.
+         */
+        function updateUserSessionBalance(newBalance) {
+            if (userSession) {
+                userSession['ยอดเงิน'] = parseFloat(newBalance); // FIX: Use Thai Key
+                localStorage.setItem(APP_ID + '_user', JSON.stringify(userSession));
+                renderNav(); // Refresh nav to show new balance
+            }
+        }
+
+        /**
+         * Updates the session state and navigates to the stock view.
+         */
+        function loginSuccess(user) {
+            userSession = user;
+            localStorage.setItem(APP_ID + '_user', JSON.stringify(user));
+            showPopup('เข้าสู่ระบบสำเร็จ', `ยินดีต้อนรับ, ${user['ชื่อผู้ใช้']}`, 'success'); // FIX: Use Thai Key
+            navigate(user.role === 'admin' ? 'admin' : 'stock');
+        }
+
+        /**
+         * Clears the session state and navigates to the login view.
+         */
+        function logout() {
+            userSession = null;
+            localStorage.removeItem(APP_ID + '_user');
+            cart = [];
+            localStorage.removeItem(APP_ID + '_cart');
+            showPopup('ออกจากระบบ', 'คุณออกจากระบบแล้ว', 'info');
+            navigate('login');
+        }
+        
+        /**
+         * Manually fetches all admin data and refreshes the current view.
+         */
+        async function loadAdminData() {
+            const response = await sendToGAS('getAdminData', {}, 'GET', 
+                                            'กำลังดึงข้อมูล', 'กำลังดึงข้อมูลภาพรวมและการอนุมัติล่าสุดจาก Google Sheets...'); 
+            if (response.status === 'success') {
+                adminData = response;
+                // Update current user balance if user is a regular user (for consistency)
+                if (userSession && userSession.role !== 'admin') {
+                    const currentUser = adminData.users.find(u => u['ชื่อผู้ใช้'] === userSession['ชื่อผู้ใช้']); // FIX: Use Thai Key for finding user
+                    if (currentUser) {
+                         updateUserSessionBalance(currentUser['ยอดเงิน']);
+                    }
+                }
+                showPopup('โหลดข้อมูลสำเร็จ', 'ข้อมูลแอดมินได้รับการอัปเดตแล้ว', 'success');
+            }
+            // Always re-render the current view to show the new data or error message
+            renderApp();
+        }
+        
+        /**
+         * Main render function, updates the content and navigation.
+         */
+        function renderApp() {
+            renderNav();
+            document.getElementById('order-modal').classList.add('hidden'); // Close modal on nav
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = ''; // Clear content
+
+            if (userSession?.role === 'admin' && currentView.startsWith('admin')) {
+                renderAdmin();
+                return;
+            }
+
+            // Public / User Views
+            switch (currentView) {
+                case 'stock':
+                    renderStock();
+                    break;
+                case 'cart':
+                    renderCart();
+                    break;
+                case 'topup':
+                    if (userSession) { renderTopUp(); } else { renderLoginRequired(); }
+                    break;
+                case 'history':
+                    if (userSession) { renderHistory(); } else { renderLoginRequired(); }
+                    break;
+                case 'register':
+                    renderRegister();
+                    break;
+                case 'login':
+                default:
+                    renderLogin();
+                    break;
+            }
+        }
+        
+        /**
+         * Renders the navigation bar based on user state.
+         */
+        function renderNav() {
+            const nav = document.getElementById('main-nav');
+            const userNav = document.getElementById('user-status-nav'); 
+            const mobileNav = document.getElementById('mobile-nav-links'); 
+            let links = [];
+
+            if (userSession?.role === 'admin') {
+                links = [
+                    { name: 'หน้าหลักแอดมิน', view: 'admin' },
+                    { name: 'จัดการสต็อก', view: 'admin-stock' },
+                    { name: 'อนุมัติเติมเงิน', view: 'admin-payments' },
+                    { name: 'อนุมัติคำสั่งซื้อ', view: 'admin-orders' },
+                    { name: 'จัดการสมาชิก', view: 'admin-users' },
+                ];
+            } else {
+                links = [
+                    { name: 'ดูสินค้า (Stock)', view: 'stock' },
+                    { name: `ตะกร้าสินค้า (${cart.length})`, view: 'cart' },
+                    { name: 'เติมเงิน', view: 'topup' },
+                    { name: 'ประวัติ', view: 'history' },
+                ];
+            }
+            
+            // 1. Render Main Nav Links (Desktop)
+            // UPDATED: Tighter links and text-lg size for better fit in the new layout
+            const navLinksHtml = links.map(link => `
+                <a href="#" onclick="navigate('${link.view}')" 
+                   class="nav-link px-2 py-2 rounded-lg text-gray-300 hover:text-qxp font-semibold text-lg 
+                   ${currentView === link.view ? 'active text-qxp' : ''}">
+                    ${link.name}
+                </a>
+            `).join('');
+
+            nav.innerHTML = navLinksHtml;
+            mobileNav.innerHTML = navLinksHtml; 
+
+            // 2. Render User Status & Auth (Right Side)
+            let userNavContent = '';
+
+            if (userSession) {
+                // Balance display (Larger, Gold border)
+                const balanceDisplay = userSession.role !== 'admin' 
+                    ? `<span class="text-white text-lg font-bold p-2 bg-gray-700/50 rounded-lg glow-border hidden sm:inline">
+                        <i class="fas fa-wallet text-qxp mr-1"></i> ยอดเงิน: ${parseFloat(userSession['ยอดเงิน'] || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 })} THB
+                       </span>`
+                    : '';
+                // Logout button (larger text for prominence, gold glow for dominance)
+                userNavContent = `
+                    ${balanceDisplay}
+                    <button onclick="logout()" class="glow-button bg-red-700/80 text-white px-5 py-3 rounded-lg hover:bg-red-600 font-bold text-lg" title="ออกจากระบบ (ผู้ใช้: ${userSession['ชื่อผู้ใช้']})">
+                        <i class="fas fa-sign-out-alt"></i> 
+                        <span class="hidden sm:inline">ออกจากระบบ</span>
+                    </button>
+                `;
+            } else {
+                // Login button (larger text for prominence, gold glow for dominance)
+                userNavContent = `<button onclick="navigate('login')" class="glow-button bg-qxp text-primary-color px-5 py-3 rounded-lg hover:bg-qxp/90 font-bold text-lg">
+                    <i class="fas fa-user mr-1"></i> <span class="hidden sm:inline">เข้าสู่ระบบ</span>
+                   </button>`;
+            }
+            
+            userNav.innerHTML = userNavContent;
+        }
+
+
+        // =========================================================================
+        //                              HANDLER FUNCTIONS 
+        // =========================================================================
+
+        // --- Auth Handlers ---
+        
+        async function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+
+            // Simple client-side admin check (for visual cue only, actual auth is server-side)
+            if ((username === ADMIN_USER || username === ADMIN_EMAIL) && (password === 'JessyQuantumXP09' || password === 'Jessy271009')) {
+                const adminUser = { 'ชื่อผู้ใช้': 'Admin', 'อีเมล': ADMIN_EMAIL, role: 'admin', 'ยอดเงิน': 0 };
+                loginSuccess(adminUser);
+                return;
+            }
+
+            const response = await sendToGAS('login', { username, password }, 'POST', 
+                                            'กำลังตรวจสอบข้อมูล', 'กำลังตรวจสอบชื่อผู้ใช้และรหัสผ่านกับระบบ...');
+            if (response.status === 'success') {
+                loginSuccess(response.user);
+            } else {
+                Swal.fire('เข้าสู่ระบบไม่สำเร็จ', response.message, 'error');
+            }
+        }
+
+        async function handleRegister(event) {
+            event.preventDefault();
+            const username = document.getElementById('reg-username').value;
+            const fullName = document.getElementById('reg-fullname').value;
+            const email = document.getElementById('reg-email').value;
+            const phone = document.getElementById('reg-phone').value;
+            const password = document.getElementById('reg-password').value;
+            const confirmPassword = document.getElementById('reg-confirm-password').value;
+
+            if (password !== confirmPassword) {
+                Swal.fire('ข้อผิดพลาด', 'รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน', 'warning');
+                return;
+            }
+
+            const data = { username, fullName, email, phone, password };
+            const response = await sendToGAS('register', data, 'POST',
+                                            'กำลังบันทึกข้อมูล', 'กำลังบันทึกข้อมูลสมาชิกใหม่...');
+            
+            if (response.status === 'success') {
+                Swal.fire('สมัครสมาชิกสำเร็จ', response.message, 'success').then(() => navigate('login'));
+            } else {
+                Swal.fire('ข้อผิดพลาดในการสมัครสมาชิก', response.message, 'error');
+            }
+        }
+
+        // --- Cart/Order Handlers (Simple local array version) ---
+
+        function addToCart(event, encodedProductString) {
+            event.stopPropagation();
+            if (!userSession) {
+                return showPopup('ต้องเข้าสู่ระบบ', 'กรุณาเข้าสู่ระบบก่อนจึงจะสามารถเพิ่มสินค้าลงตะกร้าได้', 'warning');
+            }
+            
+            // FIX: Decode and parse the product data from URI encoded string
+            let product;
+            try {
+                product = JSON.parse(decodeURIComponent(encodedProductString));
+            } catch (e) {
+                console.error("Failed to decode/parse product data for cart:", e);
+                return showPopup('ข้อผิดพลาด', 'ไม่สามารถเพิ่มสินค้าลงตะกร้าได้: ข้อมูลสินค้าผิดพลาด', 'error');
+            }
+
+            // Use spread operator to ensure a clean copy
+            cart.push({
+                ...product,
+                name: product['ชื่อสินค้า'],
+                price: parseFloat(product['ราคาสินค้า']),
+                imageLink: product['ลิงค์รูปภาพ'],
+                description: product['รายละเอียดสินค้า']
+            });
+            localStorage.setItem(APP_ID + '_cart', JSON.stringify(cart));
+            showPopup('เพิ่มลงตะกร้าสำเร็จ', `${product['ชื่อสินค้า']} ถูกเพิ่มลงตะกร้าแล้ว`, 'success');
+            renderNav();
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            localStorage.setItem(APP_ID + '_cart', JSON.stringify(cart));
+            renderCart();
+        }
+        
+        /**
+         * NEW: Shows the form for collecting Game ID and Contact Info.
+         */
+        function showOrderForm(data, isCart = false) {
+            if (!userSession || userSession.role === 'admin') {
+                return showPopup('ข้อผิดพลาด', 'ต้องเข้าสู่ระบบลูกค้าเพื่อสั่งซื้อ', 'warning');
+            }
+            
+            let items, totalPrice, productNames;
+            let parsedData = data;
+            
+            // 1. Determine items and totalPrice
+            // FIX: Handle URI encoded string if it's a single product object from Stock view
+            if (typeof data === 'string') {
+                try {
+                    parsedData = JSON.parse(decodeURIComponent(data));
+                    isCart = false; // Ensure isCart is false for single item
+                } catch (e) {
+                    console.error("Failed to decode/parse single product data:", e);
+                    return showPopup('ข้อผิดพลาด', 'ไม่สามารถเปิดแบบฟอร์มสั่งซื้อได้: ข้อมูลสินค้าผิดพลาด', 'error');
+                }
+            }
+
+            // 2. CALCULATE total price and names BEFORE checking balance
+            if (isCart) {
+                // Data is the cart array
+                items = parsedData;
+                totalPrice = items.reduce((sum, item) => sum + parseFloat(item.price || 0), 0);
+                productNames = items.map(item => item.name).join(', ');
+            } else {
+                // Data is a single product object
+                items = [parsedData]; // Store as an array for consistency
+                totalPrice = parseFloat(parsedData['ราคาสินค้า'] || 0);
+                productNames = parsedData['ชื่อสินค้า'];
+            }
+            
+
+            const currentBalance = parseFloat(userSession['ยอดเงิน'] || 0); // FIX: Use Thai Key
+
+            // 3. CHECK BALANCE (Now totalPrice is defined)
+            if (totalPrice > currentBalance) {
+                Swal.fire({
+                    title: 'ยอดเงินไม่เพียงพอ',
+                    html: `
+                        <p class="text-gray-400 text-base">รายการสั่งซื้อรวม: <span class="text-red-400 font-bold">${totalPrice.toLocaleString('th-TH')} THB</span></p>
+                        <p class="text-gray-400 text-base">ยอดเงินคงเหลือ: <span class="text-yellow-400 font-bold">${currentBalance.toLocaleString('th-TH')} THB</span></p>
+                        <p class="mt-4 text-white text-base">กรุณาเติมเงินเข้าระบบก่อนดำเนินการสั่งซื้อ</p>
+                    `,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'ไปหน้าเติมเงิน',
+                    cancelButtonText: 'ยกเลิก',
+                    showClass: { popup: 'animate__animated animate__fadeInDown' },
+                    hideClass: { popup: 'animate__animated animate__fadeOutUp' }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        navigate('topup');
+                    }
+                });
+                return; // Stop execution if balance is insufficient
+            }
+            
+            // 4. Proceed to show order form
+            
+            // Set global state for form submission (Now defined)
+            currentOrderItems = { items, totalPrice, productNames };
+
+            // Update modal UI (Now defined)
+            document.getElementById('modal-product-summary').innerHTML = `
+                รายการสั่งซื้อ: <span class="text-white font-semibold">${productNames.substring(0, 50)}...</span><br>
+                ราคารวม: <span class="text-qxp font-bold">${totalPrice.toLocaleString('th-TH')} THB</span>
+            `;
+            
+            // Show modal
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        /**
+         * NEW: Handles the submission of the order form to GAS for approval.
+         */
+        async function submitOrderForApprovalHandler(event) {
+            event.preventDefault();
+            const gameId = document.getElementById('game-id').value;
+            const contact = document.getElementById('contact-info').value;
+            
+            if (!gameId.trim() || !contact.trim()) {
+                return Swal.fire('ข้อมูลไม่ครบถ้วน', 'กรุณากรอก ID (เกม) และ ช่องทางการติดต่อ', 'warning');
+            }
+
+            const { totalPrice, productNames, items } = currentOrderItems; // Items is used to check if it's a cart order
+
+            const data = {
+                userId: userSession['ชื่อผู้ใช้'], // FIX: Use Thai Key
+                userEmail: userSession['อีเมล'], // FIX: Use Thai Key
+                productName: productNames,
+                price: totalPrice,
+                gameId: gameId, // NEW
+                contact: contact  // NEW
+            };
+            
+            const response = await sendToGAS('submitOrderForApproval', data, 'POST',
+                                            'กำลังส่งคำสั่งซื้อ', 'กำลังบันทึกข้อมูลคำสั่งซื้อเพื่อรอการอนุมัติจากแอดมิน...');
+            
+            if (response.status === 'success') {
+                // Clear local cart if the order was placed from the cart view
+                if (items.length > 1) { // If there's more than one item, it came from the cart checkout
+                    cart = [];
+                    localStorage.removeItem(APP_ID + '_cart');
+                    renderNav();
+                }
+                currentOrderItems = { items: [], totalPrice: 0, productNames: '' };
+
+                document.getElementById('order-modal').classList.add('hidden');
+                Swal.fire('ส่งคำสั่งซื้อสำเร็จ', response.message, 'success').then(() => navigate('history'));
+            } else {
+                Swal.fire('ส่งคำสั่งซื้อไม่สำเร็จ', response.message, 'error');
+            }
+        }
+
+
+        // --- Payment Handler ---
+
+        function updateTopupInfo() {
+            const method = document.getElementById('topup-method').value;
+            const amountInput = document.getElementById('topup-amount');
+            const amount = parseFloat(amountInput.value) || 0;
+            const infoDiv = document.getElementById('payment-info');
+            
+            let qrUrl = '';
+            let fee = 0;
+            let total = amount;
+            let feeText = '';
+
+            if (method === 'PromptPay') {
+                qrUrl = 'https://img2.pic.in.th/pic/1000118820.png';
+                fee = 0;
+                feeText = 'ไม่มี';
+            } else if (method === 'TrueMoney Wallet') {
+                qrUrl = 'https://img2.pic.in.th/pic/1000118819.png';
+                // ค่าธรรมเนียมร้อยละ 3.5% ไม่เกิน10บาท
+                fee = Math.min(amount * 0.035, 10);
+                total = amount + fee;
+                feeText = `${fee.toFixed(2)} THB`;
+            } else {
+                infoDiv.classList.add('hidden');
+                return;
+            }
+
+            amountInput.dataset.fee = fee.toFixed(2);
+            amountInput.dataset.total = total.toFixed(2);
+            
+            infoDiv.innerHTML = `
+                <div class="flex flex-col md:flex-row items-center justify-center space-y-4 md:space-y-0 md:space-x-8">
+                    <img src="${qrUrl}" alt="${method} QR Code" class="w-40 h-40 object-contain rounded-lg glow-border">
+                    <div class="text-base font-kanit">
+                        <p class="text-xl text-qxp font-bold mb-2">ข้อมูลการโอนเงิน</p>
+                        <p>ผู้รับ: <span class="text-white">ปวัตน์ นะดาบุตร</span></p>
+                        <p>ติดต่อ: <span class="text-white">quantumxp.official.studio@gmail.com</span></p>
+                        <p>ช่องทาง: <span class="text-white">${method}</span></p>
+                        <p>ยอดที่ต้องการเติม: <span class="text-white">${amount.toFixed(2)} THB</span></p>
+                        <p>ค่าธรรมเนียม: <span class="text-red-400">${feeText}</span></p>
+                        <p class="text-xl font-bold mt-2">รวมยอดที่ต้องโอน: <span class="text-qxp">${total.toFixed(2)} THB</span></p>
+                    </div>
+                </div>
+            `;
+            infoDiv.classList.remove('hidden');
+        }
+
+        async function handleSubmitPayment(event) {
+            event.preventDefault();
+            const method = document.getElementById('topup-method').value;
+            const amountInput = document.getElementById('topup-amount');
+            const slipFile = document.getElementById('topup-slip').files[0];
+            
+            const amount = parseFloat(amountInput.value);
+            const fee = parseFloat(amountInput.dataset.fee);
+            const total = parseFloat(amountInput.dataset.total);
+            
+            if (!method || !amount || !slipFile) {
+                return Swal.fire('ข้อมูลไม่ครบถ้วน', 'กรุณาเลือกช่องทาง, กรอกยอดเงิน, และอัปโหลดสลิป', 'warning');
+            }
+
+            const reader = new FileReader();
+            reader.onload = async () => {
+                const base64Slip = reader.result;
+                
+                const data = {
+                    userId: userSession['ชื่อผู้ใช้'], // FIX: Use Thai Key
+                    userEmail: userSession['อีเมล'], // FIX: Use Thai Key
+                    method: method,
+                    amount: amount,
+                    fee: fee,
+                    total: total,
+                    slipBase64: base64Slip,
+                    mimeType: slipFile.type
+                };
+
+                const response = await sendToGAS('submitPayment', data, 'POST',
+                                                'กำลังอัปโหลดรายการ', 'กำลังอัปโหลดสลิปและส่งคำขอเติมเงินไปยังแอดมิน...');
+                
+                if (response.status === 'success') {
+                    showPopup('ดำเนินการสำเร็จ', response.message, 'success');
+                    document.getElementById('topup-form').reset();
+                    document.getElementById('payment-info').classList.add('hidden');
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            };
+            reader.readAsDataURL(slipFile);
+        }
+
+        // --- Admin Handler Modals and Functions ---
+
+        async function showAddProductModal() {
+            const result = await Swal.fire({
+                title: 'เพิ่มสต็อกสินค้าใหม่',
+                customClass: {
+                    container: 'font-kanit', // Set font for the whole modal
+                    popup: 'bg-qxp-dark glow-border' // Use theme classes
+                },
+                showClass: { popup: 'animate__animated animate__fadeInDown' },
+                hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+                html: `
+                    <div class="p-2 text-left text-gray-200">
+                        <h3 class="text-xl font-orbitron text-qxp mb-4 border-b border-yellow-700 pb-2">กรอกรายละเอียดสินค้า</h3>
+                        <form id="add-product-form" class="space-y-4">
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-yellow-400">ชื่อสินค้า:</label>
+                                    <input type="text" id="p-name" required class="swal2-input bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp">
+                                </div>
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-yellow-400">ราคาสินค้า (THB):</label>
+                                    <input type="number" id="p-price" min="0" step="0.01" required class="swal2-input bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-yellow-400">รายละเอียดสินค้า:</label>
+                                    <textarea id="p-desc" class="swal2-textarea bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-yellow-400">คงเหลือ (จำนวน):</label>
+                                    <input type="number" id="p-stock" min="0" required class="swal2-input bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp">
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4 pt-2 border-t border-gray-700">
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-gray-400">ลิงค์รูปภาพสินค้า:</label>
+                                    <input type="url" id="p-image" placeholder="https://" class="swal2-input bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp">
+                                </div>
+                                <div>
+                                    <label class="block text-base font-semibold mb-1 text-gray-400">ลิงค์สินค้า (ถ้ามี):</label>
+                                    <input type="url" id="p-link" placeholder="https://" class="swal2-input bg-gray-800 border-gray-700 text-white p-2 rounded focus:border-qxp">
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'เพิ่มสินค้า',
+                cancelButtonText: 'ยกเลิก',
+                preConfirm: () => {
+                    return {
+                        name: document.getElementById('p-name').value,
+                        description: document.getElementById('p-desc').value,
+                        price: document.getElementById('p-price').value,
+                        stock: document.getElementById('p-stock').value,
+                        imageLink: document.getElementById('p-image').value,
+                        link: document.getElementById('p-link').value
+                    };
+                }
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS('addProduct', result.value, 'POST',
+                                                'กำลังเพิ่มสินค้า', 'กำลังบันทึกรายการสินค้าใหม่ลงในสต็อก...');
+                if (response.status === 'success') {
+                    Swal.fire('สำเร็จ', response.message, 'success').then(() => loadAdminData()); // Load data after successful action
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+        
+        async function showEditProductModal(product) {
+            const result = await Swal.fire({
+                title: `แก้ไขสินค้า: ${product['ชื่อสินค้า']}`,
+                customClass: {
+                    container: 'font-kanit',
+                    popup: 'bg-qxp-dark glow-border'
+                },
+                showClass: { popup: 'animate__animated animate__fadeInDown' },
+                hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+                html: `
+                    <form id="edit-product-form" class="text-left text-gray-300 space-y-3 mt-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-base">ชื่อสินค้า:</label><input type="text" id="p-name" value="${product['ชื่อสินค้า']}" required class="swal2-input bg-gray-800 border-gray-700 text-white"></div>
+                            <div><label class="block text-base">ราคาสินค้า (THB):</label><input type="number" id="p-price" value="${product['ราคาสินค้า']}" min="0" step="0.01" required class="swal2-input bg-gray-800 border-gray-700 text-white"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-base">รายละเอียดสินค้า:</label><textarea id="p-desc" class="swal2-textarea bg-gray-800 border-gray-700 text-white">${product['รายละเอียดสินค้า']}</textarea></div>
+                            <div><label class="block text-base">คงเหลือ (จำนวน):</label><input type="number" id="p-stock" value="${product['คงเหลือ']}" min="0" required class="swal2-input bg-gray-800 border-gray-700 text-white"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-base">ลิงค์รูปภาพสินค้า:</label><input type="url" id="p-image" value="${product['ลิงค์รูปภาพ'] || ''}" placeholder="https://" class="swal2-input bg-gray-800 border-gray-700 text-white"></div>
+                            <div><label class="block text-base">ลิงค์สินค้า (ถ้ามี):</label><input type="url" id="p-link" value="${product['ลิงค์สินค้า'] || ''}" placeholder="https://" class="swal2-input bg-gray-800 border-gray-700 text-white"></div>
+                        </div>
+                    </form>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'บันทึกการแก้ไข',
+                cancelButtonText: 'ยกเลิก',
+                preConfirm: () => {
+                    return {
+                        productId: product['รหัสสินค้า'],
+                        name: document.getElementById('p-name').value,
+                        description: document.getElementById('p-desc').value,
+                        price: document.getElementById('p-price').value,
+                        stock: document.getElementById('p-stock').value,
+                        imageLink: document.getElementById('p-image').value,
+                        link: document.getElementById('p-link').value
+                    };
+                }
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS('updateProduct', result.value, 'POST',
+                                                'กำลังแก้ไขข้อมูล', 'กำลังอัปเดตข้อมูลสินค้าในระบบ...');
+                if (response.status === 'success') {
+                    Swal.fire('สำเร็จ', response.message, 'success').then(() => loadAdminData());
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+        
+        async function deleteProductHandler(productId, productName) {
+            const result = await Swal.fire({
+                title: 'ยืนยันการลบสินค้า?',
+                text: `คุณต้องการลบสินค้า "${productName}" ใช่หรือไม่? การดำเนินการนี้ไม่สามารถยกเลิกได้`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#FFD700',
+                confirmButtonText: 'ใช่, ลบเลย!'
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS('deleteProduct', { productId }, 'POST',
+                                                'กำลังลบข้อมูล', 'กำลังลบรายการสินค้าออกจากสต็อก...');
+                if (response.status === 'success') {
+                    Swal.fire('ลบสำเร็จ', response.message, 'success').then(() => loadAdminData());
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+
+        async function handlePaymentApproval(paymentId, status, userId) {
+            const action = status === 'อนุมัติ' ? 'approvePayment' : 'rejectPayment';
+            const loadingText = status === 'อนุมัติ' 
+                ? 'กำลังเพิ่มยอดเงินและอนุมัติรายการ...'
+                : 'กำลังปฏิเสธรายการและส่งอีเมลแจ้งลูกค้า...';
+
+            const result = await Swal.fire({
+                title: `${status} รายการเติมเงิน?`,
+                text: `คุณต้องการ${status}รายการเติมเงิน ${paymentId} ของผู้ใช้ ${userId} ใช่หรือไม่?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: status === 'อนุมัติ' ? 'อนุมัติ' : 'ปฏิเสธ'
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS(action, { paymentId, userId }, 'POST',
+                                                'กำลังดำเนินการอนุมัติ', loadingText);
+                if (response.status === 'success') {
+                    loadAdminData(); 
+                    Swal.fire(status === 'อนุมัติ' ? 'อนุมัติสำเร็จ' : 'ปฏิเสธสำเร็จ', response.message, 'success');
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+
+        async function handleOrderApproval(orderId, status, userId, price, productNames) {
+            const action = status === 'อนุมัติ' ? 'approveOrder' : 'rejectOrder';
+            // UPDATED LOADING TEXT TO REFLECT EMAIL/RECEIPT SENDING
+            const loadingText = status === 'อนุมัติ' 
+                ? 'กำลังหักยอดเงิน, ลดสต็อก, อนุมัติคำสั่งซื้อ และส่งใบเสร็จให้ลูกค้า...'
+                : 'กำลังปฏิเสธคำสั่งซื้อและส่งอีเมลแจ้งลูกค้า...';
+            
+            const textContent = status === 'อนุมัติ' 
+                ? `คุณต้องการอนุมัติคำสั่งซื้อนี้หรือไม่? (จะทำการหักเงิน ${parseFloat(price).toLocaleString('th-TH')} THB และลดสต็อกสินค้า)`
+                : `คุณต้องการปฏิเสธคำสั่งซื้อ ${orderId} ใช่หรือไม่?`;
+
+            const result = await Swal.fire({
+                title: `${status} คำสั่งซื้อ?`,
+                text: textContent,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: status === 'อนุมัติ' ? 'อนุมัติและหักเงิน' : 'ปฏิเสธ'
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS(action, { orderId, userId, price, productNames }, 'POST',
+                                                'กำลังดำเนินการคำสั่งซื้อ', loadingText);
+                if (response.status === 'success') {
+                    loadAdminData();
+                    Swal.fire(status === 'อนุมัติ' ? 'อนุมัติสำเร็จ' : 'ปฏิเสธสำเร็จ', response.message, 'success'); 
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+        
+        async function showEditUserModal(user) {
+            const result = await Swal.fire({
+                title: `แก้ไขสมาชิก: ${user['ชื่อผู้ใช้']}`,
+                customClass: {
+                    container: 'font-kanit',
+                    popup: 'bg-qxp-dark glow-border'
+                },
+                showClass: { popup: 'animate__animated animate__fadeInDown' },
+                hideClass: { popup: 'animate__animated animate__fadeOutUp' },
+                html: `
+                    <form id="edit-user-form" class="text-left text-gray-300 space-y-3 mt-4">
+                        <label class="block text-base">ชื่อผู้ใช้ (UserID):</label><input type="text" id="u-username" value="${user['ชื่อผู้ใช้']}" required class="swal2-input bg-gray-800 border-gray-700 text-white">
+                        <label class="block text-base">ชื่อ-นามสกุล:</label><input type="text" id="u-fullname" value="${user['ชื่อ-นามสกุล']}" required class="swal2-input bg-gray-800 border-gray-700 text-white">
+                        <label class="block text-base">อีเมล:</label><input type="email" id="u-email" value="${user['อีเมล']}" required class="swal2-input bg-gray-800 border-gray-700 text-white">
+                        <label class="block text-base">เบอร์โทร:</label><input type="tel" id="u-phone" value="${user['เบอร์โทร']}" required class="swal2-input bg-gray-800 border-gray-700 text-white">
+                        <label class="block text-green-400 font-bold text-base">ยอดเงิน (THB):</label><input type="number" id="u-balance" value="${parseFloat(user['ยอดเงิน'] || 0)}" step="0.01" required class="swal2-input bg-gray-800 border-gray-700 text-white">
+                        <label class="block text-base">รหัสผ่านใหม่ (ว่างไว้ถ้าไม่เปลี่ยน):</label><input type="password" id="u-password" class="swal2-input bg-gray-800 border-gray-700 text-white">
+                    </form>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'บันทึกการแก้ไข',
+                cancelButtonText: 'ยกเลิก',
+                preConfirm: () => {
+                    return {
+                        oldUsername: user['ชื่อผู้ใช้'],
+                        username: document.getElementById('u-username').value,
+                        fullName: document.getElementById('u-fullname').value,
+                        email: document.getElementById('u-email').value,
+                        phone: document.getElementById('u-phone').value,
+                        newBalance: document.getElementById('u-balance').value, // NEW: Include balance
+                        password: document.getElementById('u-password').value 
+                    };
+                }
+            });
+
+            if (result.isConfirmed) {
+                const response = await sendToGAS('updateUser', result.value, 'POST',
+                                                'กำลังอัปเดตข้อมูล', 'กำลังบันทึกข้อมูลสมาชิก...');
+                if (response.status === 'success') {
+                    loadAdminData();
+                    Swal.fire('สำเร็จ', response.message, 'success');
+                } else {
+                    Swal.fire('ข้อผิดพลาด', response.message, 'error');
+                }
+            }
+        }
+
+
+        // =========================================================================
+        //                              VIEW RENDERS
+        // =========================================================================
+
+        function renderLoginRequired() {
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = `
+                <div class="text-center p-16">
+                    <i class="fas fa-lock text-7xl text-qxp mb-4 glow-text"></i>
+                    <h2 class="text-3xl font-orbitron text-qxp mb-4">ต้องเข้าสู่ระบบก่อน</h2>
+                    <p class="text-lg text-gray-400 mb-8">คุณต้องเข้าสู่ระบบหรือสมัครสมาชิกก่อนจึงจะสามารถดำเนินการนี้ได้</p>
+                    <button onclick="navigate('login')" class="glow-button bg-qxp/30 text-qxp px-6 py-3 rounded-xl hover:bg-qxp/50 text-xl font-semibold">
+                        เข้าสู่ระบบ / สมัครสมาชิก
+                    </button>
+                </div>
+            `;
+        }
+
+        // --- AUTH VIEWS ---
+
+        function renderLogin() {
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = `
+                <div class="max-w-lg mx-auto p-8 bg-qxp-dark rounded-xl glow-border">
+                    <h2 class="text-4xl text-center text-qxp glow-text mb-8 font-orbitron">เข้าสู่ระบบ</h2>
+                    <form id="login-form" onsubmit="handleLogin(event)">
+                        <div class="mb-6">
+                            <label for="login-username" class="block text-xl text-gray-300 mb-2 font-semibold">ชื่อผู้ใช้ / อีเมล</label>
+                            <input type="text" id="login-username" required class="w-full p-5 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-lg">
+                        </div>
+                        <div class="mb-8">
+                            <label for="login-password" class="block text-xl text-gray-300 mb-2 font-semibold">รหัสผ่าน</label>
+                            <input type="password" id="login-password" required class="w-full p-5 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-lg">
+                        </div>
+                        <button type="submit" class="glow-button w-full bg-qxp text-primary-color py-4 rounded-lg font-bold text-xl hover:bg-qxp/90">
+                            เข้าสู่ระบบ
+                        </button>
+                    </form>
+                    <div class="mt-8 text-center">
+                        <p class="text-gray-400 text-base">ยังไม่มีบัญชี?</p>
+                        <button onclick="navigate('register')" class="text-qxp hover:underline font-semibold text-lg mt-2">
+                            สมัครสมาชิกใหม่
+                        </button>
+                    </div>
+                    <div class="mt-6 text-center text-sm text-gray-500 border-t border-gray-700 pt-6">
+                        <p>ลืมรหัสผ่าน? ติดต่อแอดมิน</p>
+                        <div class="flex justify-center space-x-6 mt-3">
+                            <a href="${CONTACT_LINE_URL}" target="_blank" class="text-gray-300 hover:text-green-500"><i class="fab fa-line text-3xl"></i></a>
+                            <a href="${CONTACT_FACEBOOK_URL}" target="_blank" class="text-gray-300 hover:text-blue-600"><i class="fab fa-facebook-f text-3xl"></i></a>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRegister() {
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = `
+                <div class="max-w-xl mx-auto p-8 bg-qxp-dark rounded-xl glow-border">
+                    <h2 class="text-4xl text-center text-qxp glow-text mb-8 font-orbitron">สมัครสมาชิก</h2>
+                    <form id="register-form" onsubmit="handleRegister(event)">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="mb-4">
+                                <label for="reg-username" class="block text-lg text-gray-300 mb-2 font-semibold">ชื่อผู้ใช้ (UserID)</label>
+                                <input type="text" id="reg-username" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                            <div class="mb-4">
+                                <label for="reg-fullname" class="block text-lg text-gray-300 mb-2 font-semibold">ชื่อ-นามสกุล</label>
+                                <input type="text" id="reg-fullname" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                            <div class="mb-4">
+                                <label for="reg-email" class="block text-lg text-gray-300 mb-2 font-semibold">อีเมล</label>
+                                <input type="email" id="reg-email" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                            <div class="mb-4">
+                                <label for="reg-phone" class="block text-lg text-gray-300 mb-2 font-semibold">เบอร์โทร</label>
+                                <input type="tel" id="reg-phone" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="mb-4">
+                                <label for="reg-password" class="block text-lg text-gray-300 mb-2 font-semibold">รหัสผ่าน</label>
+                                <input type="password" id="reg-password" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                            <div class="mb-6">
+                                <label for="reg-confirm-password" class="block text-lg text-gray-300 mb-2 font-semibold">ยืนยันรหัสผ่าน</label>
+                                <input type="password" id="reg-confirm-password" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-base">
+                            </div>
+                        </div>
+                        <button type="submit" class="glow-button w-full bg-qxp text-primary-color py-4 rounded-lg font-bold text-xl hover:bg-qxp/90 mt-4">
+                            ยืนยันการสมัคร
+                        </button>
+                    </form>
+                    <div class="mt-6 text-center">
+                        <button onclick="navigate('login')" class="text-gray-400 hover:text-qxp hover:underline text-base">
+                            กลับไปหน้าเข้าสู่ระบบ
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- CLIENT VIEWS ---
+
+        async function renderStock() {
+            const contentDiv = document.getElementById('app-content');
+            // UPDATED: Removed glow-text and changed font to exo2 for formality
+            contentDiv.innerHTML = `
+                <h2 class="text-4xl text-center text-qxp mb-8 font-exo2">รายการสินค้า (Stock)</h2>
+                <div id="product-list" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    <!-- Products will be injected here -->
+                    <div class="col-span-full text-center p-10 text-gray-500">กำลังโหลดสินค้า...</div>
+                </div>
+            `;
+            
+            const response = await sendToGAS('getProducts', {}, 'GET', 
+                                            'กำลังโหลดสินค้า', 'กำลังดึงข้อมูลสินค้าคงเหลือจากระบบ...'); 
+            if (response.status === 'success') {
+                products = response.products;
+                const productListDiv = document.getElementById('product-list');
+                productListDiv.innerHTML = products.length > 0
+                    ? products.map(p => {
+                        const productPrice = parseFloat(p['ราคาสินค้า']);
+                        const isStockAvailable = parseInt(p['คงเหลือ']) > 0;
+                        // NEW: Don't check affordability here, only check if logged in and in stock
+                        const isDisabled = !userSession || !isStockAvailable; 
+                        const buttonText = !userSession 
+                            ? 'เข้าสู่ระบบเพื่อสั่งซื้อ'
+                            : !isStockAvailable 
+                                ? 'สินค้าหมด'
+                                : 'สั่งซื้อ (รออนุมัติ)'; // NEW button text
+                        
+                        // FIX: Use encodeURIComponent for robust JSON passing
+                        const encodedProduct = encodeURIComponent(JSON.stringify(p)).replace(/'/g, "\\'");
+
+
+                        return `
+                            <div class="bg-qxp-dark rounded-xl overflow-hidden glow-border p-4 flex flex-col justify-between">
+                                <div class="relative h-40 mb-4 bg-gray-900 rounded-lg overflow-hidden">
+                                    <img src="${p['ลิงค์รูปภาพ'] || 'https://placehold.co/400x160/1c1c1c/FFD700?text=QuantumXP'}" 
+                                         alt="${p['ชื่อสินค้า']}" 
+                                         class="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                                         onerror="this.onerror=null;this.src='https://placehold.co/400x160/1c1c1c/FFD700?text=QuantumXP';"
+                                    >
+                                </div>
+                                <h3 class="text-xl font-exo2 text-qxp mb-1">${p['ชื่อสินค้า']}</h3>
+                                <p class="text-gray-400 text-base mb-3">${p['รายละเอียดสินค้า']}</p>
+                                <div class="flex justify-between items-center text-lg font-bold mb-4">
+                                    <span class="text-white">${productPrice.toLocaleString('th-TH')} THB</span>
+                                    <span class="${isStockAvailable ? 'text-green-400' : 'text-red-400'} text-base">คงเหลือ: ${p['คงเหลือ']}</span>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button onclick="addToCart(event, '${encodedProduct}')" 
+                                        class="flex-1 glow-button bg-gray-700/80 text-white py-2 rounded-lg hover:bg-gray-600 font-semibold text-base" ${!userSession ? 'disabled' : ''}>
+                                        <i class="fas fa-cart-plus"></i> เพิ่มลงตะกร้า
+                                    </button>
+                                    <button onclick="showOrderForm('${encodedProduct}')" 
+                                        class="flex-1 glow-button py-2 rounded-lg font-bold text-base
+                                        ${isDisabled ? 'bg-red-900/50 cursor-not-allowed' : 'bg-qxp/80 text-primary-color hover:bg-qxp'}" ${isDisabled ? 'disabled' : ''}>
+                                        <i class="fas fa-shopping-bag"></i> ${buttonText}
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
+                    : '<div class="col-span-full text-center p-10 text-gray-500">ไม่มีสินค้าในสต็อก</div>';
+            } else {
+                document.getElementById('product-list').innerHTML = `<div class="col-span-full text-center p-10 text-red-400">เกิดข้อผิดพลาดในการโหลดสินค้า: ${response.message}</div>`;
+            }
+        }
+        
+        function renderCart() {
+            const contentDiv = document.getElementById('app-content');
+            const total = cart.reduce((sum, item) => sum + parseFloat(item.price), 0);
+            const isCartAvailable = userSession && cart.length > 0;
+            const buttonText = !userSession 
+                ? 'เข้าสู่ระบบเพื่อสั่งซื้อ' 
+                : 'ส่งคำสั่งซื้อ (รออนุมัติ)';
+
+            contentDiv.innerHTML = `
+                <h2 class="text-4xl text-center text-qxp glow-text mb-8 font-orbitron">ตะกร้าสินค้า (${cart.length} รายการ)</h2>
+                <div class="max-w-3xl mx-auto">
+                    ${cart.length > 0 ? `
+                        <div class="space-y-4" id="cart-list">
+                            ${cart.map((item, index) => `
+                                <div class="flex items-center justify-between p-4 bg-qxp-dark rounded-xl glow-border">
+                                    <div class="flex items-center space-x-4">
+                                        <img src="${item.imageLink || 'https://placehold.co/60x60/1c1c1c/FFD700?text=Item'}" 
+                                             class="w-12 h-12 object-cover rounded-md" 
+                                             onerror="this.onerror=null;this.src='https://placehold.co/60x60/1c1c1c/FFD700?text=Item';"
+                                        >
+                                        <div>
+                                            <p class="text-xl font-semibold text-qxp">${item.name}</p>
+                                            <p class="text-gray-400 text-base">${item.description.substring(0, 50)}...</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-6">
+                                        <span class="text-white font-bold text-lg">${parseFloat(item.price).toLocaleString('th-TH')} THB</span>
+                                        <button onclick="removeFromCart(${index})" class="text-red-500 hover:text-red-400 p-2 rounded-full hover:bg-gray-800">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mt-6 p-4 bg-qxp-dark rounded-xl glow-border">
+                            <div class="flex justify-between items-center text-2xl font-bold font-exo2 mb-4 text-qxp">
+                                <span>รวมราคาสินค้า:</span>
+                                <span>${total.toLocaleString('th-TH')} THB</span>
+                            </div>
+                            <button onclick="showOrderForm(cart, true)" 
+                                class="glow-button w-full py-3 rounded-lg font-bold text-xl 
+                                ${!isCartAvailable ? 'bg-red-900/50 cursor-not-allowed' : 'bg-qxp text-primary-color hover:bg-qxp/90'}" 
+                                ${!isCartAvailable ? 'disabled' : ''}>
+                                <i class="fas fa-share-square mr-2"></i> ${buttonText}
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="text-center p-16 text-gray-500">
+                            <i class="fas fa-shopping-basket text-7xl mb-4"></i>
+                            <p class="text-xl">ไม่มีสินค้าในตะกร้า</p>
+                            <button onclick="navigate('stock')" class="mt-4 text-qxp hover:underline text-lg">กลับไปหน้าดูสินค้า</button>
+                        </div>
+                    `}
+                </div>
+            `;
+            renderNav(); // Update cart count in nav
+        }
+
+        function renderTopUp() {
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = `
+                <h2 class="text-4xl text-center text-qxp glow-text mb-8 font-orbitron">เติมเงินเข้าระบบ</h2>
+                <div class="max-w-xl mx-auto p-8 bg-qxp-dark rounded-xl glow-border">
+                    <form id="topup-form" onsubmit="handleSubmitPayment(event)">
+                        <div class="mb-6">
+                            <label class="block text-lg text-gray-300 mb-2 font-semibold">เลือกช่องทางการเติมเงิน</label>
+                            <select id="topup-method" onchange="updateTopupInfo()" required class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-lg">
+                                <option value="">--- เลือกช่องทาง ---</option>
+                                <option value="PromptPay">PromptPay</option>
+                                <option value="TrueMoney Wallet">TrueMoney Wallet</option>
+                            </select>
+                        </div>
+
+                        <div id="payment-info" class="mb-6 hidden bg-gray-900 p-6 rounded-xl glow-border">
+                            <!-- QR Code and details injected here -->
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="topup-amount" class="block text-lg text-gray-300 mb-2 font-semibold">จำนวนเงินที่ต้องการเติม (THB)</label>
+                            <input type="number" id="topup-amount" min="10" step="1" required oninput="updateTopupInfo()" class="w-full p-4 rounded-lg bg-gray-800 border border-gray-700 focus:border-qxp focus:outline-none text-white text-lg">
+                        </div>
+                        
+                        <div class="mb-6">
+                            <label for="topup-slip" class="block text-lg text-gray-300 mb-2 font-semibold">อัปโหลดสลิป (รูปภาพ)</label>
+                            <input type="file" id="topup-slip" accept="image/*" required class="w-full p-3 border border-gray-700 rounded-lg text-gray-300 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-base file:font-semibold file:bg-qxp file:text-primary-color hover:file:bg-qxp/80">
+                        </div>
+
+                        <button type="submit" class="glow-button w-full bg-qxp text-primary-color py-4 rounded-lg font-bold text-xl hover:bg-qxp/90">
+                            ยืนยันการเติมเงิน
+                        </button>
+                    </form>
+                </div>
+            `;
+        }
+        
+        async function renderHistory() {
+            const contentDiv = document.getElementById('app-content');
+            contentDiv.innerHTML = `
+                <h2 class="text-4xl text-center text-qxp glow-text mb-8 font-orbitron">ประวัติการทำรายการ</h2>
+                <div class="text-lg text-gray-400 mb-6 text-center">
+                    <span class="text-qxp font-bold">ชื่อผู้ใช้: ${userSession['ชื่อผู้ใช้']}</span>
+                    <span class="mx-4">|</span>
+                    <span class="text-qxp font-bold">อีเมล: ${userSession['อีเมล']}</span>
+                </div>
+                
+                <div id="history-content">
+                    <div class="text-center p-10 text-gray-500">กำลังโหลดประวัติ...</div>
+                </div>
+            `;
+
+            const response = await sendToGAS('getHistory', { userId: userSession['ชื่อผู้ใช้'] }, 'GET', 
+                                            'กำลังโหลดประวัติ', 'กำลังดึงข้อมูลคำสั่งซื้อและการเติมเงินของคุณ...'); 
+            if (response.status === 'success') {
+                historyData = { orders: response.orders, payments: response.payments };
+                
+                const historyHtml = `
+                    <!-- Payments History -->
+                    <h3 class="text-3xl text-qxp mb-4 border-b border-gray-700 pb-2 font-exo2">ประวัติเติมเงิน</h3>
+                    <div class="space-y-4 mb-10">
+                        ${historyData.payments.length > 0 ? historyData.payments.map(p => {
+                            const paymentDate = formatDateTimeValue(p['วันที่ทำรายการ']);
+                            return `
+                            <div class="bg-qxp-dark/80 p-4 rounded-lg flex justify-between items-center glow-border">
+                                <div>
+                                    <p class="font-bold text-lg">${p.ID} (${p.ช่องทาง})</p>
+                                    <p class="text-gray-400 text-base">รวมยอด: ${parseFloat(p['รวมยอด']).toLocaleString('th-TH')} THB (ค่าธรรมเนียม: ${parseFloat(p['ค่าธรรมเนียม']).toLocaleString('th-TH')} THB)</p>
+                                    <p class="text-sm text-gray-500">วันที่: ${paymentDate}</p>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-base font-semibold ${p.สถานะ === 'อนุมัติ' ? 'bg-green-600' : p.สถานะ === 'ปฏิเสธ' ? 'bg-red-600' : 'bg-yellow-600'}">
+                                    ${p.สถานะ}
+                                </span>
+                            </div>
+                        `;
+                        }).join('') : '<p class="text-gray-500 p-4 text-center">ไม่มีประวัติเติมเงิน</p>'}
+                    </div>
+
+                    <!-- Orders History -->
+                    <h3 class="text-3xl text-qxp mb-4 border-b border-gray-700 pb-2 font-exo2">ประวัติคำสั่งซื้อ</h3>
+                    <div class="space-y-4">
+                        ${historyData.orders.length > 0 ? historyData.orders.map(o => {
+                            const orderDate = formatDateTimeValue(o['วันที่สั่งซื้อ']);
+                            return `
+                            <div class="bg-qxp-dark/80 p-4 rounded-lg flex justify-between items-center glow-border">
+                                <div>
+                                    <p class="font-bold text-lg">${o.ID} - ${o['ชื่อสินค้า']}</p>
+                                    <p class="text-gray-400 text-base">ราคารวม: ${parseFloat(o['ราคารวม']).toLocaleString('th-TH')} THB</p>
+                                    <p class="text-gray-500 text-sm">วันที่: ${orderDate}</p>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-base font-semibold ${o.สถานะ === 'อนุมัติ' ? 'bg-green-600' : o.สถานะ === 'ปฏิเสธ' ? 'bg-red-600' : 'bg-yellow-600'}">
+                                    ${o.สถานะ}
+                                </span>
+                            </div>
+                        `;
+                        }).join('') : '<p class="text-gray-500 p-4 text-center">ไม่มีประวัติคำสั่งซื้อ</p>'}
+                    </div>
+                `;
+                document.getElementById('history-content').innerHTML = historyHtml;
+            } else {
+                document.getElementById('history-content').innerHTML = `<p class="text-red-400 p-4 text-center">เกิดข้อผิดพลาดในการโหลดประวัติ: ${response.message}</div>`;
+            }
+        }
+
+
+        // --- ADMIN VIEWS ---
+
+        async function renderAdmin() {
+            const contentDiv = document.getElementById('app-content');
+            if (userSession?.role !== 'admin') {
+                renderLoginRequired();
+                return;
+            }
+
+            contentDiv.innerHTML = `<h2 class="text-4xl text-center text-qxp glow-text mb-4 font-orbitron">
+                [ ADMIN DASHBOARD ]
+            </h2>
+            <p class="text-center text-gray-400 mb-8">เข้าสู่ระบบในฐานะ: ${userSession['ชื่อผู้ใช้'] || 'Admin'}</p>
+            <div id="admin-sub-view">
+                <!-- Content will be rendered by sub-view functions -->
+            </div>`;
+
+            // NEW FIX: Auto-load data upon entering admin views, EXCEPT admin-stock
+            if (currentView !== 'admin-stock' && (adminData.products.length === 0 || adminData.orders.length === 0)) {
+                 await loadAdminData();
+            }
+
+            switch (currentView) {
+                case 'admin':
+                    renderAdminDashboard(); // NEW: Render Dashboard summary
+                    break;
+                case 'admin-stock':
+                    renderAdminStock();
+                    break;
+                case 'admin-payments':
+                    renderAdminPayments();
+                    break;
+                case 'admin-orders':
+                    renderAdminOrders();
+                    break;
+                case 'admin-users':
+                    renderAdminUsers();
+                    break;
+            }
+        }
+
+        /**
+         * Renders the main Admin Dashboard summary (Revenue, Stock, Best Sellers, Low Stock).
+         */
+        function renderAdminDashboard() {
+            const subView = document.getElementById('admin-sub-view');
+            
+            if (adminData.products.length === 0 && adminData.orders.length === 0) {
+                 subView.innerHTML = `
+                    <div class="text-center p-16 bg-qxp-dark/80 rounded-xl glow-border">
+                        <i class="fas fa-exclamation-triangle text-6xl text-yellow-500 mb-4"></i>
+                        <h3 class="text-3xl text-qxp mb-4 font-orbitron">ข้อมูลว่างเปล่า</h3>
+                        <p class="text-lg text-gray-400 mb-6">กรุณากดปุ่ม **"ดึงข้อมูลล่าสุด"** เพื่อโหลดข้อมูลจาก Google Sheets</p>
+                        <button onclick="loadAdminData()" class="glow-button bg-yellow-600/80 text-white px-6 py-3 rounded-lg font-semibold flex items-center justify-center mx-auto hover:bg-yellow-700 text-lg">
+                            <i class="fas fa-sync-alt mr-2"></i> ดึงข้อมูลล่าสุด
+                        </button>
+                    </div>
+                 `;
+                 return;
+            }
+
+            // --- 1. Calculate Metrics ---
+            
+            const approvedOrders = adminData.orders.filter(o => o.สถานะ === 'อนุมัติ');
+            const totalRevenue = approvedOrders.reduce((sum, o) => sum + parseFloat(o['ราคารวม'] || 0), 0);
+            const totalProducts = adminData.products.length;
+            const totalUsers = adminData.users.length;
+            
+            // Best Sellers
+            const salesCount = {};
+            approvedOrders.forEach(o => {
+                const name = o['ชื่อสินค้า'];
+                salesCount[name] = (salesCount[name] || 0) + 1;
+            });
+            const bestSellers = Object.entries(salesCount)
+                .sort(([, countA], [, countB]) => countB - countA)
+                .slice(0, 3)
+                .map(([name, count]) => ({ name, count }));
+
+            // Low Stock
+            const LOW_STOCK_THRESHOLD = 5;
+            const lowStock = adminData.products
+                .filter(p => parseInt(p['คงเหลือ'] || 0) <= LOW_STOCK_THRESHOLD && parseInt(p['คงเหลือ'] || 0) >= 0)
+                .sort((a, b) => parseInt(a['คงเหลือ']) - parseInt(b['คงเหลือ']))
+                .slice(0, 3);
+            
+            // --- 2. Render Dashboard ---
+
+            subView.innerHTML = `
+                <div class="flex flex-wrap gap-4 mb-8">
+                    <button onclick="loadAdminData()" class="glow-button bg-yellow-600/80 text-white px-4 py-2 rounded-lg font-semibold flex items-center hover:bg-yellow-700 text-base">
+                        <i class="fas fa-sync-alt mr-2"></i> ดึงข้อมูลล่าสุด
+                    </button>
+                </div>
+                
+                <h3 class="text-3xl text-qxp mb-6 border-b border-gray-700 pb-2 font-orbitron">สถิติโดยรวม</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <!-- Card 1: Total Revenue -->
+                    <div class="bg-qxp-dark p-6 rounded-xl glow-border">
+                        <i class="fas fa-coins text-3xl text-qxp mb-3"></i>
+                        <p class="text-gray-400 text-base">รายได้รวม (อนุมัติแล้ว)</p>
+                        <p class="text-4xl font-bold text-green-400">${totalRevenue.toLocaleString('th-TH', { maximumFractionDigits: 2 })} <span class="text-2xl font-kanit">THB</span></p>
+                    </div>
+                    <!-- Card 2: Total Products -->
+                    <div class="bg-qxp-dark p-6 rounded-xl glow-border">
+                        <i class="fas fa-box-open text-3xl text-qxp mb-3"></i>
+                        <p class="text-gray-400 text-base">จำนวนสินค้าทั้งหมด</p>
+                        <p class="text-4xl font-bold text-white">${totalProducts.toLocaleString('th-TH')}</p>
+                    </div>
+                    <!-- Card 3: Total Users -->
+                    <div class="bg-qxp-dark p-6 rounded-xl glow-border">
+                        <i class="fas fa-users text-3xl text-qxp mb-3"></i>
+                        <p class="text-gray-400 text-base">จำนวนสมาชิกทั้งหมด</p>
+                        <p class="text-4xl font-bold text-white">${totalUsers.toLocaleString('th-TH')}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Best Sellers -->
+                    <div class="bg-qxp-dark p-6 rounded-xl glow-border">
+                        <h4 class="text-xl text-qxp font-bold mb-4 flex items-center"><i class="fas fa-star mr-2"></i> สินค้าขายดี (Top 3)</h4>
+                        <ul class="space-y-3">
+                            ${bestSellers.length > 0 ? bestSellers.map((item, index) => `
+                                <li class="flex justify-between border-b border-gray-700 pb-1 text-base">
+                                    <span class="text-gray-300">${index + 1}. ${item.name}</span>
+                                    <span class="text-qxp font-semibold">${item.count} ครั้ง</span>
+                                </li>
+                            `).join('') : '<li class="text-gray-500 text-base">ไม่มีรายการสั่งซื้อที่อนุมัติ</li>'}
+                        </ul>
+                    </div>
+                    
+                    <!-- Low Stock -->
+                    <div class="bg-qxp-dark p-6 rounded-xl glow-border">
+                        <h4 class="text-xl text-red-500 font-bold mb-4 flex items-center"><i class="fas fa-low-vision mr-2"></i> สินค้าเหลือน้อย (สต็อก < ${LOW_STOCK_THRESHOLD})</h4>
+                        <ul class="space-y-3">
+                            ${lowStock.length > 0 ? lowStock.map((item, index) => `
+                                <li class="flex justify-between border-b border-gray-700 pb-1 text-base">
+                                    <span class="text-gray-300">${index + 1}. ${item['ชื่อสินค้า']}</span>
+                                    <span class="text-red-400 font-semibold">${item['คงเหลือ']} ชิ้น</span>
+                                </li>
+                            `).join('') : '<li class="text-gray-500 text-base">สต็อกสินค้าเพียงพอ</li>'}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- ADMIN: Stock Management ---
+
+        function renderAdminStock() {
+            const subView = document.getElementById('admin-sub-view');
+            const productsHtml = adminData.products.length > 0 ? adminData.products.map(p => `
+                        <div class="bg-qxp-dark rounded-xl overflow-hidden glow-border p-4">
+                            <img src="${p['ลิงค์รูปภาพ'] || 'https://placehold.co/400x160/1c1c1c/FFD700?text=QuantumXP'}" class="w-full h-24 object-cover rounded-lg mb-3" onerror="this.onerror=null;this.src='https://placehold.co/400x160/1c1c1c/FFD700?text=QuantumXP';">
+                            <p class="text-xl font-exo2 text-qxp">${p['ชื่อสินค้า']}</p>
+                            <p class="text-gray-400 text-base">รหัส: ${p['รหัสสินค้า']}</p>
+                            <p class="text-white font-bold my-1 text-lg">ราคา: ${parseFloat(p['ราคาสินค้า']).toLocaleString('th-TH')} THB</p>
+                            <p class="text-yellow-400 font-bold text-lg">คงเหลือ: ${p['คงเหลือ']}</p>
+                            <div class="mt-4 flex space-x-2">
+                                <button onclick="showEditProductModal(${JSON.stringify(p).replace(/"/g, '&quot;')})" class="flex-1 bg-blue-600/80 hover:bg-blue-600 text-white py-2 rounded-lg text-base">แก้ไข</button>
+                                <button onclick="deleteProductHandler('${p['รหัสสินค้า']}', '${p['ชื่อสินค้า']}')" class="flex-1 bg-red-600/80 hover:bg-red-600 text-white py-2 rounded-lg text-base">ลบ</button>
+                            </div>
+                        </div>
+                    `).join('') : '<p class="col-span-full text-center p-10 text-gray-500 text-lg">ไม่มีสินค้าในสต็อก คลิก "ดึงข้อมูลล่าสุด" เพื่อโหลดข้อมูล</p>';
+            
+            subView.innerHTML = `
+                <h3 class="text-3xl text-qxp mb-6 border-b border-gray-700 pb-2">จัดการสต็อกสินค้า</h3>
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button onclick="loadAdminData()" class="glow-button bg-yellow-600/80 text-white px-4 py-2 rounded-lg font-semibold flex items-center hover:bg-yellow-700 text-base">
+                        <i class="fas fa-sync-alt mr-2"></i> ดึงข้อมูลล่าสุด
+                    </button>
+                    <button onclick="showAddProductModal()" class="glow-button bg-green-700/80 text-white px-4 py-2 rounded-lg font-semibold flex items-center hover:bg-green-800 text-base">
+                        <i class="fas fa-plus-circle mr-2"></i> เพิ่มสต็อกสินค้าใหม่
+                    </button>
+                </div>
+                
+                <div id="admin-product-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${productsHtml}
+                </div>
+            `;
+        }
+        
+        // --- ADMIN: Payment Approval ---
+        
+        function renderAdminPayments() {
+            const subView = document.getElementById('admin-sub-view');
+            // Show only 'รออนุมัติ' payments
+            const pendingPayments = adminData.payments.filter(p => p.สถานะ === 'รออนุมัติ');
+
+            const paymentsHtml = pendingPayments.length > 0 ? pendingPayments.map(p => `
+                        <div class="bg-qxp-dark p-6 rounded-xl glow-border border-l-4 border-yellow-500/80">
+                            <div class="flex justify-between items-start mb-3 border-b border-gray-700 pb-2">
+                                <p class="font-bold text-xl text-yellow-400">${p.ID}</p>
+                                <a href="${p['ลิงค์สลิป']}" target="_blank" class="glow-button bg-blue-600/80 text-white px-3 py-1 rounded-lg text-base hover:bg-blue-700">
+                                    <i class="fas fa-receipt mr-1"></i> ดูสลิป
+                                </a>
+                            </div>
+                            
+                            <p class="text-lg text-qxp font-semibold mb-2">ผู้ทำรายการ: ${p['ชื่อผู้ใช้']} (${p.ช่องทาง})</p>
+                            
+                            <div class="grid grid-cols-2 gap-y-1 text-base text-gray-400">
+                                <div class="font-semibold text-gray-300">ยอดที่เติม:</div>
+                                <div class="text-right text-green-400">${parseFloat(p['ยอด']).toLocaleString('th-TH')} THB</div>
+                                
+                                <div class="font-semibold text-gray-300">ค่าธรรมเนียม:</div>
+                                <div class="text-right text-red-400">${parseFloat(p['ค่าธรรมเนียม']).toLocaleString('th-TH')} THB</div>
+                                
+                                <div class="font-semibold text-xl text-qxp mt-2 border-t pt-2 border-gray-700">รวมยอดโอน:</div>
+                                <div class="text-right font-bold text-xl text-qxp mt-2 border-t pt-2 border-gray-700">${parseFloat(p['รวมยอด']).toLocaleString('th-TH')} THB</div>
+                            </div>
+
+                            <p class="text-base text-gray-500 mt-4">วันที่ทำรายการ: ${formatDateTimeValue(p['วันที่ทำรายการ'])}</p>
+
+                            <div class="flex space-x-2 mt-4 pt-4 border-t border-gray-700">
+                                <button onclick="handlePaymentApproval('${p.ID}', 'อนุมัติ', '${p['ชื่อผู้ใช้']}')" class="flex-1 glow-button bg-green-600/80 hover:bg-green-600 text-white py-2 rounded-lg text-base">
+                                    <i class="fas fa-check-circle mr-1"></i> อนุมัติ
+                                </button>
+                                <button onclick="handlePaymentApproval('${p.ID}', 'ปฏิเสธ', '${p['ชื่อผู้ใช้']}')" class="flex-1 glow-button bg-red-600/80 hover:bg-red-600 text-white py-2 rounded-lg text-base">
+                                    <i class="fas fa-times-circle mr-1"></i> ปฏิเสธ
+                                </button>
+                            </div>
+                        </div>
+                    `).join('') : '<p class="text-gray-500 p-4 text-center text-lg">ไม่มีรายการเติมเงินที่รออนุมัติ</p>';
+            
+            subView.innerHTML = `
+                <h3 class="text-3xl text-qxp mb-6 border-b border-gray-700 pb-2">ระบบอนุมัติรายการเติมเงิน (รออนุมัติ: ${pendingPayments.length})</h3>
+                <!-- Removed Manual Load Button Here -->
+                <div id="admin-payment-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${paymentsHtml}
+                </div>
+            `;
+        }
+
+        // --- ADMIN: Order Approval ---
+
+        function renderAdminOrders() {
+            const subView = document.getElementById('admin-sub-view');
+            // Show only 'รออนุมัติ' orders (though unlikely to happen with the new purchase flow)
+            const pendingOrders = adminData.orders.filter(o => o.สถานะ === 'รออนุมัติ');
+
+            const ordersHtml = pendingOrders.length > 0 ? pendingOrders.map(o => `
+                        <div class="bg-qxp-dark/80 p-4 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center glow-border">
+                            <div class="md:w-3/4">
+                                <p class="font-bold text-lg text-qxp">${o.ID} - ${o['ชื่อสินค้า']}</p>
+                                <p class="text-gray-300 text-base">ผู้ซื้อ: ${o['ชื่อผู้ใช้']} (${o['อีเมล']})</p>
+                                <p class="text-red-400 font-bold text-base">ID (เกม): ${o['ID (เกม)'] || 'N/A'}</p>
+                                <p class="text-red-400 font-bold text-base">ติดต่อ: ${o['ช่องทางการติดต่อ'] || 'N/A'}</p>
+                                <p class="text-gray-500 text-base">ราคารวม: ${parseFloat(o['ราคารวม']).toLocaleString('th-TH')} THB</p>
+                                <p class="text-gray-500 text-sm">วันที่: ${formatDateTimeValue(o['วันที่สั่งซื้อ'])}</p>
+                            </div>
+                            <div class="md:w-1/4 flex space-x-2 mt-4 md:mt-0">
+                                <button onclick="handleOrderApproval('${o.ID}', 'อนุมัติ', '${o['ชื่อผู้ใช้']}', ${o['ราคารวม']}, '${o['ชื่อสินค้า']}')" class="flex-1 bg-green-600/80 hover:bg-green-600 text-white py-2 rounded-lg text-base">อนุมัติ</button>
+                                <button onclick="handleOrderApproval('${o.ID}', 'ปฏิเสธ', '${o['ชื่อผู้ใช้']}')" class="flex-1 bg-red-600/80 hover:bg-red-600 text-white py-2 rounded-lg text-base">ปฏิเสธ</button>
+                            </div>
+                        </div>
+                    `).join('') : '<p class="text-gray-500 p-4 text-center text-lg">ไม่มีคำสั่งซื้อที่รออนุมัติ</p>';
+            
+            subView.innerHTML = `
+                <h3 class="text-3xl text-qxp mb-6 border-b border-gray-700 pb-2">ระบบอนุมัติคำสั่งซื้อ (รออนุมัติ: ${pendingOrders.length})</h3>
+                <!-- Removed Manual Load Button Here -->
+                <div id="admin-order-list" class="space-y-4">
+                    ${ordersHtml}
+                </div>
+            `;
+        }
+
+        // --- ADMIN: User Management ---
+
+        function renderAdminUsers() {
+            const subView = document.getElementById('admin-sub-view');
+            const usersHtml = adminData.users.length > 0 ? adminData.users.map(u => `
+                        <div class="bg-qxp-dark/80 p-4 rounded-lg flex flex-col md:flex-row justify-between items-start md:items-center glow-border">
+                            <div class="md:w-3/4">
+                                <p class="font-bold text-lg text-qxp">${u['ชื่อผู้ใช้']} (${u['ชื่อ-นามสกุล']})</p>
+                                <p class="text-gray-300 text-base">อีเมล: ${u['อีเมล']} | โทร: ${u['เบอร์โทร']}</p>
+                                <p class="text-gray-500 text-sm">วันที่สมัคร: ${formatDateValue(u['วันที่สมัคร'])}</p>
+                                <p class="text-green-400 font-bold text-base">ยอดเงิน: ${parseFloat(u['ยอดเงิน'] || 0).toLocaleString('th-TH')} THB</p>
+                            </div>
+                            <div class="md:w-1/4 flex space-x-2 mt-4 md:mt-0">
+                                <button onclick="showEditUserModal(${JSON.stringify(u).replace(/"/g, '&quot;')})" class="flex-1 bg-blue-600/80 hover:bg-blue-600 text-white py-2 rounded-lg text-base">แก้ไขข้อมูล</button>
+                                <!-- No delete button for safety -->
+                            </div>
+                        </div>
+                    `).join('') : '<p class="text-gray-500 p-4 text-center text-lg">ไม่มีสมาชิก</p>';
+            
+            subView.innerHTML = `
+                <h3 class="text-3xl text-qxp mb-6 border-b border-gray-700 pb-2">ระบบจัดการสมาชิก (${adminData.users.length} คน)</h3>
+                <!-- Removed Manual Load Button Here -->
+                <div id="admin-user-list" class="space-y-4">
+                    ${usersHtml}
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        //                              INITIALIZATION
+        // =========================================================================
+        
+        // Initial render when the page loads
+        window.onload = function() {
+            // New fix: Delaying renderApp call slightly to ensure all functions are in scope
+            setTimeout(renderApp, 0); 
+        };
+
+    </script>
+</body>
+</html>
